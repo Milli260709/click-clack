@@ -3,6 +3,10 @@
 #include <WebServer.h>
 #include <Preferences.h>
 
+//#TODO: Save relay states in Flash
+//#TODO: add railroad plan to webpage
+//#TODO: add relay states to webpage
+
 
 const char* Page = R"rawliteral(
 <h1>Click-Clack</h1>
@@ -53,21 +57,31 @@ int pin_relay_main = 4;
 
 int pins[15] = {pin_relay_1, pin_relay_2, pin_relay_3, pin_relay_4, pin_relay_5, pin_relay_6, pin_relay_7, pin_relay_8, pin_relay_9, pin_relay_10, pin_relay_11, pin_relay_12, pin_relay_13, pin_relay_14, pin_relay_15};
 
+int pulse_time = 300; //the time the relay is pulsed in ms
+int switch_time = 30 ; // the time it takes for the relay to switch
+
 WebServer server(80);
+
+Preferences preferences;
 
 void handleRoot() {
   server.send(200, "text/html", Page);
+}
+
+String key(int relay) {
+  return "r_" + String(relay);
 }
 
 void handleToggle() {
   int relay = server.arg("relay").toInt();
   if (relay >= 1 && relay <= 15) { 
     digitalWrite(pins[relay - 1], !digitalRead(pins[relay - 1]));
+    preferences.putBool(key(relay - 1).c_str(), digitalRead(pins[relay - 1]) == LOW);
   }
   if (relay == 0) {
-    delay(30); 
+    delay(switch_time); 
     digitalWrite(pin_relay_main, LOW);
-    delay(200);
+    delay(pulse_time);
     digitalWrite(pin_relay_main, HIGH);
   }
   server.sendHeader("Location", "/");
@@ -76,6 +90,8 @@ void handleToggle() {
 
 void setup() {
   Serial.begin(115200);
+
+  preferences.begin("click-clack", false);
 
   WiFi.softAP(ssid, password);
   Serial.print("Starting Wifi");
@@ -88,8 +104,14 @@ void setup() {
   server.begin();
 
   for (int i = 0; i < 15; i++) {
+    bool state = preferences.getBool(key(i).c_str(), false);
     pinMode(pins[i], OUTPUT);
-    digitalWrite(pins[i], HIGH);
+    if (state == true) {
+      digitalWrite(pins[i], LOW);
+    }
+    else {
+      digitalWrite(pins[i], HIGH);
+    }
   }
   pinMode(pin_relay_main, OUTPUT);
   digitalWrite(pin_relay_main, HIGH);
