@@ -2,14 +2,20 @@
 #include <WiFi.h>
 #include <WebServer.h>
 #include <Preferences.h>
-
-//#TODO: Save relay states in Flash
-//#TODO: add railroad plan to webpage
-//#TODO: add relay states to webpage
-
+#include <LittleFS.h>
 
 const char* Page = R"rawliteral(
+<!DOCTYPE html>
+<style>
+  body { font-family: sans-serif; margin: 10px; }
+  p { display: flex; flex-wrap: wrap; gap: 8px; }
+  p a { flex: 1 1 90px; }
+  button { width: 100%; padding: 14px; font-size: 16px; }
+  svg, img { max-width: 100%; height: auto; }
+</style>
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <h1>Click-Clack</h1>
+<img src="/gleisplan.png" style="max-width:100%">
 <p>
   <a href="/toggle?relay=1"><button>Relay 1</button></a>
   <a href="/toggle?relay=2"><button>Relay 2</button></a>
@@ -93,6 +99,9 @@ void setup() {
 
   preferences.begin("click-clack", false);
 
+  LittleFS.begin();
+  
+
   WiFi.softAP(ssid, password);
   Serial.print("Starting Wifi");
 
@@ -102,6 +111,7 @@ void setup() {
   server.on("/", handleRoot);
   server.on("/toggle", handleToggle);
   server.begin();
+  server.serveStatic("/gleisplan.png", LittleFS, "/gleisplan.png");
 
   for (int i = 0; i < 15; i++) {
     bool state = preferences.getBool(key(i).c_str(), false);
